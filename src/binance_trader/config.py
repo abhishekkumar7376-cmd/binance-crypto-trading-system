@@ -25,7 +25,8 @@ class Settings:
     starting_capital_inr: float = _float("STARTING_CAPITAL_INR", 25_000.0)
     risk_per_trade_pct: float = _float("RISK_PER_TRADE_PCT", 0.005)
     daily_loss_limit_pct: float = _float("DAILY_LOSS_LIMIT_PCT", 0.01)
-    inr_per_usdt: float = _float("INR_PER_USDT", 86.0)
+    # Zero by default: do not silently use a stale hard-coded FX conversion.
+    inr_per_usdt: float = _float("INR_PER_USDT", 0.0)
     watchlist: tuple[str, ...] = tuple(
         s.strip().upper()
         for s in os.getenv(
@@ -41,15 +42,15 @@ class Settings:
     telegram_bot_token: str = os.getenv("TELEGRAM_BOT_TOKEN", "")
     telegram_chat_id: str = os.getenv("TELEGRAM_CHAT_ID", "")
 
-    def validate(self) -> None:
+    def validate(self, *, require_fx: bool = False) -> None:
         if self.starting_capital_inr <= 0:
             raise ValueError("STARTING_CAPITAL_INR must be positive")
         if not 0 < self.risk_per_trade_pct <= 0.005:
             raise ValueError("Risk per trade cannot exceed 0.5%")
         if not 0 < self.daily_loss_limit_pct <= 0.01:
             raise ValueError("Daily loss limit cannot exceed 1%")
-        if self.inr_per_usdt <= 0:
-            raise ValueError("INR_PER_USDT must be positive")
+        if self.inr_per_usdt < 0 or (require_fx and self.inr_per_usdt <= 0):
+            raise ValueError("Set a current positive INR_PER_USDT before INR risk sizing")
         if not self.watchlist:
             raise ValueError("WATCHLIST cannot be empty")
         if not 1 <= self.kline_limit <= 1000:
